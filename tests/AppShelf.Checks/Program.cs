@@ -352,6 +352,8 @@ internal static class Program
             Expect(ShellIntegration.IsFolderShortcut(details, folder.Id, root));
             Expect(details.Arguments.Contains("--surface desktop"));
             Expect(details.IconPath == icon);
+            Expect(ShellIntegration.LinkedProgram(path)?.Target == details.Target && File.Exists(details.Target), "The shortcut's program is not offered as the launch fallback");
+            Expect(ShellIntegration.LinkedProgram(icon) is null && ShellIntegration.LinkedProgram(Path.Combine(root, "missing.lnk")) is null, "A fallback was offered for something that is not a program shortcut");
             folder.Name = "Renamed";
             var refreshed = ShellIntegration.CreateFolderShortcut(folder, desktop, root, icon, "desktop", path);
             Expect(refreshed == path && File.Exists(path));

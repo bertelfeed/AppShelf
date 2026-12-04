@@ -40,8 +40,23 @@ public static class ShellIntegration
             WorkingDirectory = string.IsNullOrWhiteSpace(item.WorkingDirectory) ? "" : Environment.ExpandEnvironmentVariables(item.WorkingDirectory)
         };
         if (elevated || item.RunAsAdministrator) info.Verb = "runas";
-        Process.Start(info);
+        try { Process.Start(info); }
+        // The shell occasionally refuses to open a working shortcut ("Unknown error (0xfffffffe)" for Steam's). The
+        // program it points to still starts, so a shortcut to a program falls back to starting that program itself.
+        catch (System.ComponentModel.Win32Exception) when (info.Verb != "runas" && LinkedProgram(target) is { } program)
+        {
+            Process.Start(new ProcessStartInfo(program.Target)
+            {
+                Arguments = program.Arguments,
+                UseShellExecute = true,
+                WorkingDirectory = program.WorkingDirectory.Length > 0 ? program.WorkingDirectory : Path.GetDirectoryName(program.Target) ?? ""
+            });
+        }
     }
+
+    /// <summary>The program a .lnk file starts, when it points to one that exists (not a folder, a document or a URL).</summary>
+    public static ShortcutDetails? LinkedProgram(string path) =>
+        ReadShortcut(path) is { } link && link.Target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(link.Target) ? link : null;
 
     /// <summary>
     /// Items taken from the desktop start from AppShelf's own copy of the shortcut. Apps such as
